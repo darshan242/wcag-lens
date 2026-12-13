@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Level fixture</title>
+</head>
+
+<body>
+    <main>
+        <h1>Level fixture</h1>
+        <!-- Fails at A: image without alt (1.1.1) -->
+        <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
+        <!-- Fails at AA: #777 on white is 4.48:1, below 4.5:1 (1.4.3) -->
+        <p style="color: #777; background: #fff">Grey text fails AA</p>
+        <!-- Fails only at AAA: #666 is 5.7:1, passes AA 4.5:1, fails AAA 7:1 (1.4.6) -->
+        <p style="color: #666; background: #fff">Darker grey text passes AA, fails AAA</p>
+        <label>Name <input name="n" value="secret typed text" /></label>
+    </main>
+</body>
+
+</html>

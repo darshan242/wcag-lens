@@ -1,0 +1,47 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { loadConfig, StandardSchema } from "../config/index.js";
+import { getPage } from "../browser/session.js";
+import { scanRendered } from "../analyzers/rendered.js";
+
+export function registerScanPage(server: McpServer) {
+  server.registerTool(
+    "scan_page",
+    {
+      description:
+        "Rendered scan of one URL or app route against the chosen WCAG version and level (default from a11y.config.json, else 2.2 AA)",
+      inputSchema: {
+        url: z
+          .url()
+          .describe("Page to scan; its host must be in site.allowedHosts"),
+        waitFor: z
+          .string()
+          .optional()
+          .describe("CSS selector to wait for before scanning"),
+        scope: z
+          .string()
+          .optional()
+          .describe("CSS selector; scan only inside it"),
+        standard: StandardSchema.optional(),
+      },
+    },
+    async ({ url, waitFor, scope, standard }) => {
+      const config = await loadConfig();
+      config.assertAllowedHost(url);
+      const std = standard ?? config.standard;
+
+      const page = await getPage(config.auth?.profile);
+      try {
+        await page.goto(url, { waitUntil: "networkidle" });
+        const wait = waitFor ?? config.site.waitFor;
+        if (wait) await page.waitForSelector(wait);
+        const result = await scanRendered(page, std, scope);
+        return {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        };
+      } finally {
+        await page.close();
+      }
+    },
+  );
+}
