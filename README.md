@@ -21,17 +21,19 @@ Build a general-purpose MCP server, **a11y-mcp**, that checks any web project ag
 - Rendered checks of running pages, including pages behind sign-in and single-page app routes
 - Results mapped to the WCAG success criteria of the selected version and level
 - Fix suggestions that separate code-only fixes from visible CSS changes
+- Approve-then-apply fixes: found violations are shown to the user as a numbered list with a diff per item; the server applies only the items the user approves, then rescans
 - Contrast and target-size checks at the selected level's thresholds
 - Keyboard walk, manual-check list, scan comparison and reports (CSV, JSON, Markdown, SARIF)
 
 **Out of scope for version 1**
 
-- Automatic code edits: the server suggests, the developer or Claude applies
+- Unapproved code edits: the server never writes a file without an explicit approval
+- Auto-applying fixes found only by rendered scans (no source location); those stay suggestions
 - PDFs, Office documents and native mobile apps
 - A formal VPAT/ACR; the report feeds one but does not replace it
 - WCAG 3.0, still a draft; versions are a config list, so it can be added later
 
-**Done when** results match axe-core run directly for all 9 version and level combinations on a test fixture, a file, a folder and a whole repo can each be scanned, and the first project branch reaches 0 automated violations.
+**Done when** results match axe-core run directly for all 9 version and level combinations on a test fixture, a file, a folder and a whole repo can each be scanned, an approved fix list is applied and the rescan shows those violations fixed, and the first project branch reaches 0 automated violations.
 
 ## Architecture
 
@@ -56,15 +58,19 @@ standard: { version: "2.0" | "2.1" | "2.2", level: "A" | "AA" | "AAA" }
 | `open_session`   | Opens a browser with a saved sign-in profile                                                                  | `profile`, `headed`                                    | `sessionId`                                                               | 1     |
 | `explain_rule`   | Explains a rule in plain words for the chosen version                                                         | `ruleId`, `version`                                    | Summary, criterion, link, common fixes                                    | 1     |
 | `check_contrast` | Measures contrast against the chosen level: AA needs 4.5:1 (3:1 large text), AAA needs 7:1 (4.5:1 large text) | `selector` or `fg` + `bg`, `level`                     | Ratio, pass or fail, required ratio                                       | 1     |
-| `scan_files`     | Static scan of one file, a folder or the whole repo                                                           | `paths` (file, folder or globs), `exclude`, `standard` | Violations per file with line, column and criterion                       | 2     |
+| `scan_files`     | Static scan of one file, a folder or the whole repo                                                           | `paths` (file, folder or globs), `exclude`, `standard` | Violations per file with line, column and criterion                       | 1     |
 | `crawl_site`     | Rendered scan of a route list or sitemap                                                                      | `urls` or `sitemap`, `maxPages`, `standard`            | Results per page and a site summary                                       | 2     |
 | `suggest_color`  | Finds the nearest same-hue colour that meets the chosen level                                                 | `fg`, `bg`, `level`                                    | Hex, new ratio, visual difference score                                   | 3     |
-| `suggest_fix`    | Classifies a violation and proposes the smallest fix                                                          | `violationId`                                          | Fix type, patch snippet, design impact note                               | 3     |
+| `suggest_fix`    | Classifies a violation and proposes the smallest fix                                                          | `violationId`                                          | Fix type, patch snippet, design impact note                               | 1     |
+| `review_fixes`   | Lists a scan's violations as numbered fixes with a diff preview, for the user to approve                     | `scanId`                                               | Numbered fix list, diffs, `planId`                                        | 1     |
+| `apply_fixes`    | Applies only the approved fixes from a plan, then rescans the touched files                                   | `planId`, `approve` (numbers or `all`), `overrides`    | Applied diff, fixed and still-failing lists                               | 1     |
 | `keyboard_walk`  | Tabs through a page and records focus order, visibility and traps                                             | `url`, `maxSteps`                                      | Focus list, screenshots, trap warnings                                    | 3     |
 | `compare_scans`  | Shows fixed, new and remaining issues; warns when the two scans used different standards                      | `scanIdA`, `scanIdB`                                   | Fixed, new and unchanged lists                                            | 3     |
 | `export_report`  | Writes a report for the team, CI or an ACR draft                                                              | `scanId`, `format` (csv, json, md, sarif)              | File path                                                                 | 4     |
 
 One MCP **prompt**, `audit`, picks `scan_files` or `scan_page` from the scope, then runs `suggest_fix` and lists the manual checks for the chosen level. **Resources** at `wcag://{version}/{level}` (for example `wcag://2.1/AAA`) hold the criteria text for each combination.
+
+A second prompt, `fix`, scans the scope, calls `review_fixes`, shows the list, waits for the user's approval and only then calls `apply_fixes`.
 
 **How version and level select rules.** The standards engine turns the selection into axe-core tags: every version up to the one chosen, times every level up to the one chosen. AAA also switches on the AAA rules that axe-core ships turned off, such as enhanced contrast. For 2.2 the engine drops rules that test only 4.1.1 Parsing, which WCAG 2.2 removed.
 
@@ -93,11 +99,13 @@ export function tagsFor(version: string, level: string): string[] {
 | Visible CSS: target size        | target size                                                             | Invisible `::after` hit area or extra spacing                                                   | 2.2 AA 24×24 px; AAA 44×44 px                             | Usually none        |
 | Visible CSS: reflow and spacing | reflow at 320 px, text spacing                                          | Changes inside a `max-width` media query                                                        | Same at AA and AAA                                        | Narrow screens only |
 
+**Approve-then-apply.** Fixes are never written silently. `review_fixes` turns a scan into a numbered list, each item with its criterion, file and line, fix type and exact diff; proposed text such as alt text or labels is shown in the diff so approving the item approves the text, and `overrides` lets the user change it. `apply_fixes` applies only the approved numbers and refuses, writing nothing, when a target file changed since the review, lies outside the scan scope, or has uncommitted git changes, so every applied fix can be reverted with git. Code-only fixes can be applied from Phase 1, visible CSS fixes from Phase 2. Fixes need a source location: static scans give one (HTML via source-offset markers, JSX via ESLint locations); findings from rendered scans of a running app stay suggestions.
+
 `export_report` adds a **design change list**: element, current value, proposed value, the measure before and after, and a side-by-side screenshot, ready for the approver.
 
 ## Phased build plan
 
-Page scans at any version and level work after Phase 1 (week 3), file and folder scans after Phase 2 (week 5), and version 1.0 ships on `main` in week 10; the 10-week total is an estimate for one developer.
+Page scans, HTML and JSX file scans and approve-then-apply code-only fixes work after Phase 1 (week 5); visible CSS fixes, other frameworks and site crawls after Phase 2 (week 7); and version 1.0 ships on `main` in week 10; the 10-week total is an estimate for one developer.
 
 &#91;embedded content: build roadmap · 5 phases, 10 weeks, one gate each\]
 
@@ -131,7 +139,7 @@ a11y-mcp/
 │   │   └── static/            # html, jsx, vue, angular, svelte
 │   ├── browser/session.ts     # persistent profiles, sign-in reuse
 │   ├── tools/                 # one file per tool
-│   ├── fixes/rules.json       # rule -> fix type and pattern
+│   ├── fixes/                 # rules.json (rule -> fix type, pattern), patch builder, apply
 │   ├── adapters/              # optional report mappings (AInspector, ACR)
 │   └── report/                # csv, json, md, sarif writers
 ├── fixtures/                  # pages with known failures per level
@@ -299,10 +307,11 @@ The biggest limitation is that automated rules cover only part of WCAG, and far 
 | Sign-in expires or needs multi-factor          | Rendered scans fail             | Visible re-login prompt; scans report "signed out" instead of scanning the login page                                             |
 | App routes load late                           | Missed or false results         | `waitFor` selector per route in the project config                                                                                |
 | Sensitive data in reports                      | Data leaks                      | Form values stripped; reports stay local                                                                                          |
+| A fix is applied without real review           | Wrong labels or broken markup   | Two-step review then apply; file hash and clean-git checks; rescan after apply; the client must pause for the user between steps |
 
 **Open decisions**
 
 - [ ] Keep project configs in this repo's branches, or let each app's own repo hold its `a11y.config.json`, which would need no branches here?
 - [ ] Local stdio only, or also a shared HTTP server for teams later?
-- [ ] Which frameworks the static analyzer supports in version 1 (all five, or HTML and JSX first)
-- [ ] Whether to call axe-core directly or build on the existing Deque Axe MCP
+- [x] Which frameworks the static analyzer supports first: HTML and JSX in Phase 1, Vue, Angular and Svelte in Phase 2
+- [x] Call axe-core directly (needed for the approve-then-apply fix flow)
