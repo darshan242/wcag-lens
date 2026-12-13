@@ -1,0 +1,4 @@
+{
+  "standard": { "version": "2.1", "level": "AAA" },
+  "site": { "allowedHosts": ["dev.example.test"] }
+}
