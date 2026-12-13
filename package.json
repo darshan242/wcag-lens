@@ -1,0 +1,42 @@
+{
+  "name": "a11y-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that checks web projects against a chosen WCAG version and level, and applies user-approved fixes",
+  "type": "module",
+  "bin": {
+    "a11y-mcp": "dist/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "inspect": "npm run build && npx @modelcontextprotocol/inspector node dist/server.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@babel/parser": "^7.29.19",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "axe-core": "4.13.0",
+    "cosmiconfig": "^9.0.2",
+    "culori": "^4.0.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "fast-glob": "^3.3.3",
+    "magic-string": "^1.4.5",
+    "parse5": "^8.1.1",
+    "playwright": "^1.66.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/culori": "^4.0.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}
