@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { loadConfig, StandardSchema } from "../config/index.js";
+import { saveScan } from "../scans/store.js";
 import { getPage } from "../browser/session.js";
 import { scanRendered } from "../analyzers/rendered.js";
 
@@ -37,7 +38,16 @@ export function registerScanPage(server: McpServer) {
         if (wait) await page.waitForSelector(wait);
         const result = await scanRendered(page, std, scope);
         return {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                { scanId: await saveScan(config.root, result), ...result },
+                null,
+                2,
+              ),
+            },
+          ],
         };
       } finally {
         await page.close();
