@@ -44,7 +44,8 @@ export function registerCheckContrast(server: McpServer) {
         config.assertAllowedHost(url);
         const page = await getPage(config.auth?.profile);
         try {
-          await page.goto(url, { waitUntil: "networkidle" });
+          await page.goto(url, { waitUntil: "load" });
+          config.assertAllowedHost(page.url()); // a redirect can leave the allowed hosts
           result = await contrastOnPage(page, selector, lvl);
         } finally {
           await page.close();

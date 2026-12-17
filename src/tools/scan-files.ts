@@ -34,11 +34,12 @@ export function registerScanFiles(server: McpServer) {
         config.scope.include,
         [...config.scope.exclude, ...exclude],
       );
-      const { results, errors } = await scanSourceFiles(
-        config.root,
-        files,
-        std,
-      );
+      const scanned = await scanSourceFiles(config.root, files, std);
+      const { errors } = scanned;
+      const results = scanned.results.map((f) => ({
+        ...f,
+        violations: f.violations.filter((v) => !config.ignored.has(v.id)),
+      }));
 
       const result = {
         kind: "static",

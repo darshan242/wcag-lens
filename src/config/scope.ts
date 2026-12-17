@@ -1,12 +1,27 @@
 import fg from "fast-glob";
+import { realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
-/** Throws unless `p` stays inside `root`; returns the absolute path. */
+const within = (base: string, target: string) => {
+  const rel = relative(base, target);
+  return rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel);
+};
+const realOrNull = (p: string) => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return null; // not created yet
+  }
+};
+
+/** Throws unless `p` stays inside `root`, also after following symlinks; returns the absolute path. */
 export function insideRoot(root: string, p: string): string {
   const abs = resolve(root, p);
-  const rel = relative(root, abs);
-  if (rel.startsWith("..") || isAbsolute(rel))
+  const realRoot = realOrNull(root);
+  const realAbs = realOrNull(abs);
+  // A symlink inside the root can point outside it, so compare real paths when the file exists.
+  if (!within(root, abs) || (realRoot && realAbs && !within(realRoot, realAbs)))
     throw new Error(`Path "${p}" is outside the project root ${root}`);
   return abs;
 }
@@ -33,6 +48,17 @@ export async function resolveFiles(
     cwd: root,
     ignore: exclude,
     onlyFiles: true,
+    followSymbolicLinks: false,
   });
-  return files.sort();
+  // File symlinks are still listed; drop any that point outside the root.
+  return files
+    .filter((f) => {
+      try {
+        insideRoot(root, f);
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .sort();
 }

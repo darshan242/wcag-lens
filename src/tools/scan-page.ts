@@ -33,7 +33,8 @@ export function registerScanPage(server: McpServer) {
 
       const page = await getPage(config.auth?.profile);
       try {
-        await page.goto(url, { waitUntil: "networkidle" });
+        // "load", not "networkidle": pages that poll or send analytics never go quiet. waitFor covers late content.
+        await page.goto(url, { waitUntil: "load" });
         // Checked after goto: only then does page.url() show where a redirect landed.
         const loginUrl = config.auth?.loginUrl;
         if (loginUrl && page.url().includes(loginUrl)) {
@@ -48,9 +49,12 @@ export function registerScanPage(server: McpServer) {
             isError: true,
           };
         }
+        // A redirect can leave the allowed hosts (e.g. to a single-sign-on provider): never scan that page.
+        config.assertAllowedHost(page.url());
         const wait = waitFor ?? config.site.waitFor;
         if (wait) await page.waitForSelector(wait);
-        const result = await scanRendered(page, std, scope);
+        const scan = await scanRendered(page, std, scope);
+        const result = { ...scan, violations: scan.violations.filter((v) => !config.ignored.has(v.id)) };
         return {
           content: [
             {

@@ -1,6 +1,8 @@
 import MagicString from "magic-string";
 import { parse } from "parse5";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { Page } from "playwright";
 import { insideRoot } from "../../config/scope.js";
 import { scanRendered, type Finding } from "../rendered.js";
@@ -54,6 +56,28 @@ export function markSource(html: string): string {
 const unmark = (html: string) =>
   html.replace(new RegExp(` ${LOC_ATTR}="\\d+:\\d+"`, "g"), "");
 
+/**
+ * Where a requested path lives: under the root, else (for "/site.css" in public/blog/post.html,
+ * whose web root is public/) in the page's folder or the nearest folder above it.
+ */
+function findAsset(root: string, file: string, path: string): string | null {
+  const tryPath = (p: string) => {
+    try {
+      const abs = insideRoot(root, p);
+      return existsSync(abs) ? abs : null;
+    } catch {
+      return null;
+    }
+  };
+  const direct = tryPath(path);
+  if (direct) return direct;
+  for (let dir = dirname(file); dir !== "."; dir = dirname(dir)) {
+    const found = tryPath(join(dir, path));
+    if (found) return found;
+  }
+  return null;
+}
+
 /** Serves files under root at ORIGIN; the scanned HTML file gets location markers. */
 async function serveRoot(page: Page, root: string, file: string) {
   await page.route(`${ORIGIN}/**`, async (route) => {
@@ -72,8 +96,10 @@ async function serveRoot(page: Page, root: string, file: string) {
       if (body === null) return route.fulfill({ status: 404 });
       return route.fulfill({ contentType: "text/html", body: markSource(body) });
     }
+    const asset = findAsset(root, file, path);
+    if (!asset) return route.fulfill({ status: 404 });
     return route
-      .fulfill({ path: abs })
+      .fulfill({ path: asset })
       .catch(() => route.fulfill({ status: 404 }));
   });
 }

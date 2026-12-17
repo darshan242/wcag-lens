@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll } from "vitest";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { getPage, closeAll } from "../src/browser/session.js";
 import { markSource, scanHtmlFile } from "../src/analyzers/static/html.js";
 import { resolveFiles, insideRoot } from "../src/config/scope.js";
@@ -45,6 +46,19 @@ describe("scope", () => {
     ]);
   });
 
+  it("never follows symlinks out of the root, and allows names that start with two dots", async () => {
+    const outside = mkdtempSync(join(tmpdir(), "a11y-outside-"));
+    writeFileSync(join(outside, "secret.html"), "<p>outside</p>");
+    const proj = mkdtempSync(join(tmpdir(), "a11y-links-"));
+    writeFileSync(join(proj, "page.html"), "<p>inside</p>");
+    symlinkSync(outside, join(proj, "linked-dir"));
+    symlinkSync(join(outside, "secret.html"), join(proj, "linked.html"));
+
+    expect(await resolveFiles(proj, [], ["**/*.html"], [])).toEqual(["page.html"]);
+    expect(() => insideRoot(proj, "linked.html")).toThrow(/outside the project root/);
+    expect(insideRoot(proj, "..notes.html")).toBe(join(proj, "..notes.html"));
+  });
+
   it("refuses paths outside the root", async () => {
     expect(() => insideRoot(root, "../levels.html")).toThrow(
       /outside the project root/,
@@ -87,5 +101,17 @@ describe("HTML file scan", () => {
     const { results, errors } = await scanSourceFiles(root, ["missing.html", "index.html"], { version: "2.2", level: "AA" });
     expect(errors).toEqual([{ file: "missing.html", message: "Could not load missing.html (HTTP 404)" }]);
     expect(results.map((r) => r.file)).toEqual(["index.html"]);
+  }, 30_000);
+
+  it("loads root-relative CSS from the page's web root folder", async () => {
+    const proj = mkdtempSync(join(tmpdir(), "a11y-public-"));
+    mkdirSync(join(proj, "public", "blog"), { recursive: true });
+    writeFileSync(join(proj, "public", "site.css"), ".faint { color: #999; background: #fff; }");
+    writeFileSync(
+      join(proj, "public", "blog", "post.html"),
+      '<!doctype html><html lang="en"><head><title>Post</title><link rel="stylesheet" href="/site.css"></head><body><main><h1>Post</h1><p class="faint">Grey</p></main></body></html>',
+    );
+    const { results } = await scanSourceFiles(proj, ["public/blog/post.html"], { version: "2.2", level: "AA" });
+    expect(results[0].violations.map((v) => v.id)).toContain("color-contrast");
   }, 30_000);
 });

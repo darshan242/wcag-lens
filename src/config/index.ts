@@ -1,4 +1,5 @@
 import { cosmiconfig } from "cosmiconfig";
+import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { VERSIONS, LEVELS, DEFAULT_STANDARD } from "../standards/index.js";
 
@@ -8,6 +9,8 @@ export const StandardSchema = z.object({
 });
 
 const ConfigSchema = z.object({
+  // Project folder, relative to this config file; lets projects/<name>/a11y.config.json point at the app.
+  root: z.string().optional(),
   standard: StandardSchema.default(DEFAULT_STANDARD),
   scope: z
     .object({
@@ -20,7 +23,6 @@ const ConfigSchema = z.object({
   site: z
     .object({
       allowedHosts: z.array(z.string()).default(["localhost"]),
-      routes: z.array(z.string()).default([]),
       waitFor: z.string().optional(),
     })
     .prefault({}),
@@ -31,15 +33,16 @@ const ConfigSchema = z.object({
       loginUrl: z.string().optional(),
     })
     .optional(),
-  adapters: z.array(z.string()).default([]),
   ignore: z
     .array(z.object({ rule: z.string(), reason: z.string() }))
     .default([]),
 });
 
 export type Config = z.infer<typeof ConfigSchema> & {
-  /** Folder the config was found in (or cwd); file scans stay inside it. */
+  /** Project folder: the config's `root`, else the config's folder, else cwd. File scans stay inside it. */
   root: string;
+  /** Rule ids from `ignore`; scans leave these out. */
+  ignored: Set<string>;
   assertAllowedHost(url: string): void;
 };
 
@@ -60,10 +63,11 @@ export async function loadConfig(from = process.cwd()): Promise<Config> {
       `Invalid ${found?.filepath ?? "config"}:\n${z.prettifyError(parsed.error)}`,
     );
   const cfg = parsed.data;
-  const root = found ? found.filepath.replace(/[\\/][^\\/]+$/, "") : from;
+  const root = found ? resolve(dirname(found.filepath), cfg.root ?? ".") : from;
   return {
     ...cfg,
     root,
+    ignored: new Set(cfg.ignore.map((i) => i.rule)),
     assertAllowedHost(url: string) {
       const host = new URL(url).hostname;
       const ok = host === "127.0.0.1" || cfg.site.allowedHosts.includes(host);

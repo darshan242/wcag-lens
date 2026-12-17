@@ -314,6 +314,7 @@ git merge main
 
 ```json
 {
+  "root": ".",
   "standard": { "version": "2.2", "level": "AA" },
   "scope": {
     "include": ["src/**/*.{html,tsx,vue}"],
@@ -321,16 +322,16 @@ git merge main
   },
   "site": {
     "allowedHosts": ["mydev12.fs.illinois.edu"],
-    "routes": ["/app/#/"],
     "waitFor": "main"
   },
   "auth": { "profile": "uiuc-dev", "loginUrl": "/login" },
-  "adapters": ["ainspector"],
   "ignore": [
     { "rule": "region", "reason": "Known third-party widget, ticket filed" }
   ]
 }
 ```
+
+`root` is the project folder, relative to the config file (default: the config's own folder). Rules listed in `ignore` are left out of scan results.
 
 Settings apply in this order, the first one set wins:
 
