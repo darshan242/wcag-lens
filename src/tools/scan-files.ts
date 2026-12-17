@@ -4,15 +4,17 @@ import { loadConfig, StandardSchema } from "../config/index.js";
 import { resolveFiles } from "../config/scope.js";
 import { getPage } from "../browser/session.js";
 import { scanHtmlFile, type FileResult } from "../analyzers/static/html.js";
+import { scanJsxFiles } from "../analyzers/static/jsx.js";
 
 const HTML = /\.html?$/i;
+const JSX = /\.[jt]sx$/i;
 
 export function registerScanFiles(server: McpServer) {
   server.registerTool(
     "scan_files",
     {
       description:
-        "Static scan of source files: one file, a folder, globs or (no paths) the whole codebase, against the chosen WCAG version and level. HTML files now; JSX next.",
+        "Static scan of source files: one file, a folder, globs or (no paths) the whole codebase, against the chosen WCAG version and level.Supports HTML, JSX and TSX.",
       inputSchema: {
         paths: z
           .array(z.string())
@@ -46,6 +48,12 @@ export function registerScanFiles(server: McpServer) {
           await page.close();
         }
       }
+      const jsx = await scanJsxFiles(
+        config.root,
+        files.filter((f) => JSX.test(f)),
+        std,
+      );
+      results.push(...jsx.results);
 
       const result = {
         kind: "static",
@@ -57,7 +65,8 @@ export function registerScanFiles(server: McpServer) {
           0,
         ),
         files: results.filter((f) => f.violations.length),
-        skipped: files.filter((f) => !HTML.test(f)), // shortcut: JSX/TSX not scanned yet, added in the next step
+        errors: jsx.errors,
+        skipped: files.filter((f) => !HTML.test(f) && !JSX.test(f)),
       };
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
