@@ -1,0 +1,173 @@
+{
+  "_doc": "Rule -> fix. Rules not listed are code-only and use the scan's own help text. attr: the patch adds this attribute; value TEXT means the user must approve or override the wording.",
+
+  "image-alt": {
+    "attr": "alt",
+    "value": "TEXT",
+    "how": "Describe the image in alt; use alt=\"\" only if it is decorative"
+  },
+  "input-image-alt": {
+    "attr": "alt",
+    "value": "TEXT",
+    "how": "Say what the image button does"
+  },
+  "area-alt": {
+    "attr": "alt",
+    "value": "TEXT",
+    "how": "Say where the image-map area links to"
+  },
+  "role-img-alt": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Describe the image"
+  },
+  "svg-img-alt": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Describe the graphic"
+  },
+  "button-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name what the button does; visible text is better where the design allows"
+  },
+  "input-button-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name what the button does"
+  },
+  "link-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Say where the link goes; visible text is better where the design allows"
+  },
+  "label": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the field; a visible <label> is better where the design allows"
+  },
+  "select-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the list"
+  },
+  "frame-title": {
+    "attr": "title",
+    "value": "TEXT",
+    "how": "Say what the frame contains"
+  },
+  "html-has-lang": {
+    "attr": "lang",
+    "value": "TEXT",
+    "how": "Set the page language, e.g. en"
+  },
+  "aria-command-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the control"
+  },
+  "aria-input-field-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the field"
+  },
+  "aria-toggle-field-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the toggle"
+  },
+  "aria-dialog-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the dialog"
+  },
+  "aria-progressbar-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the progress bar"
+  },
+  "aria-meter-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the meter"
+  },
+  "aria-tooltip-name": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the tooltip"
+  },
+  "scrollable-region-focusable": {
+    "attr": "tabindex",
+    "value": "0",
+    "how": "Let keyboard users focus and scroll the region"
+  },
+
+  "jsx-a11y/alt-text": {
+    "attr": "alt",
+    "value": "TEXT",
+    "how": "Describe the image in alt; use alt=\"\" only if it is decorative"
+  },
+  "jsx-a11y/control-has-associated-label": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Name the control"
+  },
+  "jsx-a11y/anchor-has-content": {
+    "attr": "aria-label",
+    "value": "TEXT",
+    "how": "Say where the link goes"
+  },
+  "jsx-a11y/iframe-has-title": {
+    "attr": "title",
+    "value": "TEXT",
+    "how": "Say what the frame contains"
+  },
+  "jsx-a11y/html-has-lang": {
+    "attr": "lang",
+    "value": "TEXT",
+    "how": "Set the page language, e.g. en"
+  },
+  "jsx-a11y/click-events-have-key-events": {
+    "how": "Use a <button>, or add onKeyDown that does the same as onClick"
+  },
+  "jsx-a11y/no-static-element-interactions": {
+    "how": "Use a <button> or <a>, or add a role and tabIndex={0}"
+  },
+
+  "color-contrast": {
+    "type": "visible-css",
+    "category": "contrast",
+    "impact": "Small shade change",
+    "how": "Darken the text or lighten the background until it meets the level's ratio (check_contrast shows the target)"
+  },
+  "color-contrast-enhanced": {
+    "type": "visible-css",
+    "category": "contrast",
+    "impact": "Small shade change",
+    "how": "Darken the text or lighten the background to reach 7:1 (4.5:1 for large text)"
+  },
+  "link-in-text-block": {
+    "type": "visible-css",
+    "category": "contrast",
+    "impact": "Links get an underline or stronger colour",
+    "how": "Underline links inside text, or give them 3:1 contrast with the text around them"
+  },
+  "target-size": {
+    "type": "visible-css",
+    "category": "target-size",
+    "impact": "Usually none",
+    "how": "Grow the hit area to 24x24 px with padding or an invisible ::after, or add spacing"
+  },
+  "avoid-inline-spacing": {
+    "type": "visible-css",
+    "category": "spacing",
+    "impact": "None at normal settings",
+    "how": "Remove !important from inline line-height, letter-spacing and word-spacing so users can override them"
+  },
+  "css-orientation-lock": {
+    "type": "visible-css",
+    "category": "reflow",
+    "impact": "Page also works in the other orientation",
+    "how": "Remove the CSS that locks the page to portrait or landscape"
+  }
+}

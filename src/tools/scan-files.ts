@@ -5,6 +5,7 @@ import { resolveFiles } from "../config/scope.js";
 import { getPage } from "../browser/session.js";
 import { scanHtmlFile, type FileResult } from "../analyzers/static/html.js";
 import { scanJsxFiles } from "../analyzers/static/jsx.js";
+import { saveScan } from "../scans/store.js";
 
 const HTML = /\.html?$/i;
 const JSX = /\.[jt]sx$/i;
@@ -69,7 +70,16 @@ export function registerScanFiles(server: McpServer) {
         skipped: files.filter((f) => !HTML.test(f) && !JSX.test(f)),
       };
       return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              { scanId: await saveScan(config.root, result), ...result },
+              null,
+              2,
+            ),
+          },
+        ],
       };
     },
   );

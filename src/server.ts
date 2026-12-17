@@ -7,6 +7,7 @@ import { registerScanFiles } from "./tools/scan-files.js";
 import { registerCheckContrast } from "./tools/check-contrast.js";
 import { registerExplainRule } from "./tools/explain-rule.js";
 import { registerOpenSession } from "./tools/open-session.js";
+import { registerSuggestFix } from "./tools/suggest-fix.js";
 
 const server = new McpServer({ name: "a11y-mcp", version: "0.1.0" });
 
@@ -17,5 +18,6 @@ registerScanFiles(server);
 registerCheckContrast(server);
 registerExplainRule(server);
 registerOpenSession(server);
+registerSuggestFix(server);
 
 await server.connect(new StdioServerTransport());
