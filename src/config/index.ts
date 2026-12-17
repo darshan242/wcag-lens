@@ -24,7 +24,13 @@ const ConfigSchema = z.object({
       waitFor: z.string().optional(),
     })
     .prefault({}),
-  auth: z.object({ profile: z.string() }).optional(),
+  auth: z
+    .object({
+      profile: z.string(),
+      // Text in the URL of the sign-in page, e.g. "/login"; a scan redirected there reports signedOut.
+      loginUrl: z.string().optional(),
+    })
+    .optional(),
   adapters: z.array(z.string()).default([]),
   ignore: z
     .array(z.object({ rule: z.string(), reason: z.string() }))

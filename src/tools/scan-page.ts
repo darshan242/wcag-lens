@@ -32,6 +32,19 @@ export function registerScanPage(server: McpServer) {
       const std = standard ?? config.standard;
 
       const page = await getPage(config.auth?.profile);
+      const loginUrl = config.auth?.loginUrl;
+      if (loginUrl && page.url().includes(loginUrl)) {
+        const signedOut = {
+          signedOut: true,
+          url,
+          landedOn: page.url(),
+          next: "Call open_session and ask the user to sign in, then scan again.",
+        };
+        return {
+          content: [{ type: "text", text: JSON.stringify(signedOut, null, 2) }],
+          isError: true,
+        };
+      }
       try {
         await page.goto(url, { waitUntil: "networkidle" });
         const wait = waitFor ?? config.site.waitFor;
