@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import type axeCore from "axe-core";
+import criteria from "./criteria.json" with { type: "json" };
 
 // axe-core is CommonJS; createRequire loads it without a DOM.
 const axe = createRequire(import.meta.url)("axe-core") as typeof axeCore;
@@ -49,4 +50,37 @@ export function criteriaFor(version: Version, level: Level): string[] {
   return [...set].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true }),
   );
+}
+export type Criterion = {
+  id: string;
+  title: string;
+  level: Level;
+  since: Version;
+  slug: string;
+  removedIn?: Version;
+  url: string;
+};
+
+const vIndex = (v: string) => VERSIONS.indexOf(v as Version);
+
+/** Every success criterion, with its Understanding page. */
+export const CRITERIA: Criterion[] = (criteria as Omit<Criterion, "url">[]).map(
+  (c) => ({
+    ...c,
+    url: `https://www.w3.org/WAI/WCAG22/Understanding/${c.slug}.html`,
+  }),
+);
+
+/** True when criterion `c` is part of `version` (added by then, not yet removed). */
+export const inVersion = (c: Criterion, version: Version) =>
+  vIndex(c.since) <= vIndex(version) &&
+  (!c.removedIn || vIndex(c.removedIn) > vIndex(version));
+
+/** The success criteria a version and level require, each marked if axe tests it automatically. */
+export function criteriaIn(version: Version, level: Level) {
+  const automated = new Set(criteriaFor(version, level));
+  return CRITERIA.filter(
+    (c) =>
+      inVersion(c, version) && LEVELS.indexOf(c.level) <= LEVELS.indexOf(level),
+  ).map((c) => ({ ...c, automated: automated.has(c.id) }));
 }

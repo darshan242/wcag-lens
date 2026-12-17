@@ -11,7 +11,7 @@ import type { FileFinding, FileResult } from "./html.js";
  * (best practices such as no-autofocus, or deprecated ones) are not WCAG
  * failures, so they never run.
  */
-const RULES: Record<string, [tag: string, criterion: string]> = {
+export const RULES: Record<string, [tag: string, criterion: string]> = {
   "alt-text": ["wcag2a", "1.1.1"],
   "anchor-has-content": ["wcag2a", "2.4.4"],
   "anchor-is-valid": ["wcag2a", "2.1.1"],
