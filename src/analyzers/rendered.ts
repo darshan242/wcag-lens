@@ -43,10 +43,10 @@ export async function scanRendered(
   standard: Standard,
   scope?: string,
 ): Promise<RenderedResult> {
-  let axe = new AxeBuilder({ page }).withTags(
-    tagsFor(standard.version, standard.level),
-  );
+  // options() replaces all options, so it must come before withTags() or the tag filter is lost.
+  let axe = new AxeBuilder({ page });
   if (standard.level === "AAA") axe = axe.options({ rules: aaaRules() });
+  axe = axe.withTags(tagsFor(standard.version, standard.level));
   if (scope) axe = axe.include(scope);
   const r = await axe.analyze();
   return {
