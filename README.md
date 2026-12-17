@@ -2,6 +2,47 @@
 
 Dec 8, 2026 · @Darshan Mardane
 
+## Status
+
+_Updated Dec 17, 2026._ **Phase 1 is built**: all nine Phase 1 tools, both prompts and the `wcag://` resources work, with 61 passing tests. The one Phase 1 gate item left is a real project reaching 0 automated violations, which happens on the first project branch.
+
+| Tool / feature                        | Status | Notes                                                                                     |
+| ------------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
+| Standards engine (`tagsFor` etc.)     | ✅     | Version and level to axe tags; AAA rules switched on; 87 criteria with titles and links   |
+| Config (`a11y.config.json`)           | ✅     | Validated with zod; `A11Y_MCP_CONFIG` can point at a project's config                     |
+| `list_standards`                      | ✅     |                                                                                           |
+| `scan_page`                           | ✅     | Reports `signedOut` when redirected to `auth.loginUrl`                                    |
+| `scan_files`                          | ✅     | HTML (in Chromium, with line and column), JSX and TSX (ESLint + jsx-a11y)                 |
+| `check_contrast`                      | ✅     | Two colours, or real elements on a page                                                   |
+| `explain_rule` + `wcag://{v}/{level}` | ✅     | "Common fixes" come from `suggest_fix` for now                                            |
+| `open_session`                        | ✅     | Profiles in `~/.a11y-mcp/profiles/`                                                       |
+| `suggest_fix`                         | ✅     | Code-only and visible CSS rules in `src/fixes/rules.json`                                 |
+| `review_fixes` + `apply_fixes`        | ✅     | Adds one attribute per fix (alt, aria-label, title, lang, tabindex); other fixes are listed, not applied |
+| `audit` and `fix` prompts             | ✅     |                                                                                           |
+| 3 × 3 matrix + parity with axe-core   | ✅     | `tests/matrix.test.ts`                                                                    |
+| Vue, Angular, Svelte; visible CSS fixes; `crawl_site` | Phase 2 |                                                                          |
+| `suggest_color`, `keyboard_walk`, `compare_scans`     | Phase 3 |                                                                          |
+| `export_report`, CLI for CI, first project branch     | Phase 4 |                                                                          |
+
+**Try it**
+
+```bash
+npm install && npx playwright install chromium
+npm run build && npm test
+npm run inspect                      # MCP Inspector in the browser
+claude mcp add a11y-mcp -- node "$PWD/dist/server.js"
+```
+
+**Where the build differs from this plan**
+
+- Criteria live in one file, `src/standards/criteria.json`. Each criterion records the version that added it (and `removedIn` for 4.1.1), instead of three per-version files.
+- `suggest_fix` takes `scanId` and an optional `number` instead of `violationId`. `review_fixes` uses the same numbers, and also takes `texts` so proposed wording appears in the diffs.
+- `apply_fixes` also refuses projects that are not in git, and never writes the `TODO: describe` placeholder.
+- TSX is parsed with `@babel/parser` wrapped as an ESLint parser, so no TypeScript ESLint parser is needed. jsx-a11y rules are mapped to WCAG criteria in `src/analyzers/static/jsx.ts`.
+- New config setting `auth.loginUrl` makes a scan that lands on the sign-in page report `signedOut`.
+- The `scan_page` sample below had a bug: `AxeBuilder.options()` replaces the tag filter that `withTags()` sets, so AAA scans ignored the version. The sample is corrected; the matrix test guards against it.
+- Known limits: Chromium does not keep session cookies after the server stops, so single-sign-on logins may need signing in again. Scan and plan files in `.a11y-mcp/` are never cleaned up.
+
 ## Goal and scope
 
 Build a general-purpose MCP server, **a11y-mcp**, that checks any web project against the WCAG version and conformance level the user picks, at the scope they pick: one file, a folder, a whole codebase or a running site. The `main` branch stays project-neutral; each project's settings live in its own branch derived from `main` (see Branching and project setup).
@@ -61,8 +102,8 @@ standard: { version: "2.0" | "2.1" | "2.2", level: "A" | "AA" | "AAA" }
 | `scan_files`     | Static scan of one file, a folder or the whole repo                                                           | `paths` (file, folder or globs), `exclude`, `standard` | Violations per file with line, column and criterion                       | 1     |
 | `crawl_site`     | Rendered scan of a route list or sitemap                                                                      | `urls` or `sitemap`, `maxPages`, `standard`            | Results per page and a site summary                                       | 2     |
 | `suggest_color`  | Finds the nearest same-hue colour that meets the chosen level                                                 | `fg`, `bg`, `level`                                    | Hex, new ratio, visual difference score                                   | 3     |
-| `suggest_fix`    | Classifies a violation and proposes the smallest fix                                                          | `violationId`                                          | Fix type, patch snippet, design impact note                               | 1     |
-| `review_fixes`   | Lists a scan's violations as numbered fixes with a diff preview, for the user to approve                     | `scanId`                                               | Numbered fix list, diffs, `planId`                                        | 1     |
+| `suggest_fix`    | Classifies a violation and proposes the smallest fix                                                          | `scanId`, `number` (optional)                          | Fix type, patch snippet, design impact note                               | 1     |
+| `review_fixes`   | Lists a scan's violations as numbered fixes with a diff preview, for the user to approve                     | `scanId`, `texts`                                      | Numbered fix list, diffs, `planId`                                        | 1     |
 | `apply_fixes`    | Applies only the approved fixes from a plan, then rescans the touched files                                   | `planId`, `approve` (numbers or `all`), `overrides`    | Applied diff, fixed and still-failing lists                               | 1     |
 | `keyboard_walk`  | Tabs through a page and records focus order, visibility and traps                                             | `url`, `maxSteps`                                      | Focus list, screenshots, trap warnings                                    | 3     |
 | `compare_scans`  | Shows fixed, new and remaining issues; warns when the two scans used different standards                      | `scanIdA`, `scanIdB`                                   | Fixed, new and unchanged lists                                            | 3     |
@@ -130,16 +171,19 @@ TypeScript on Node 20+, because axe-core, Playwright and the official MCP SDK ar
 ```text
 a11y-mcp/
 ├── src/
-│   ├── server.ts              # registers tools, prompt, resources
-│   ├── config/                # loads a11y.config.json, applies precedence
+│   ├── server.ts              # registers tools, prompts, resources
+│   ├── prompts.ts             # audit and fix prompts
+│   ├── config/                # loads a11y.config.json; scope.ts resolves files inside the root
 │   ├── standards/             # versions, levels, tagsFor()
-│   │   └── criteria/          # 2.0.json, 2.1.json, 2.2.json
+│   │   └── criteria.json      # every criterion with level, version added and link
 │   ├── analyzers/
 │   │   ├── rendered.ts        # Playwright + axe-core
-│   │   └── static/            # html, jsx, vue, angular, svelte
+│   │   ├── contrast.ts        # check_contrast
+│   │   └── static/            # html, jsx (vue, angular, svelte in Phase 2)
 │   ├── browser/session.ts     # persistent profiles, sign-in reuse
+│   ├── scans/store.ts         # saved scans and fix plans in .a11y-mcp/
 │   ├── tools/                 # one file per tool
-│   ├── fixes/                 # rules.json (rule -> fix type, pattern), patch builder, apply
+│   ├── fixes/                 # rules.json (rule -> fix type, pattern), suggest, plan + apply
 │   ├── adapters/              # optional report mappings (AInspector, ACR)
 │   └── report/                # csv, json, md, sarif writers
 ├── fixtures/                  # pages with known failures per level
@@ -186,10 +230,10 @@ server.registerTool(
     await page.goto(url, { waitUntil: "networkidle" });
     if (waitFor) await page.waitForSelector(waitFor);
 
-    let axe = new AxeBuilder({ page }).withTags(
-      tagsFor(std.version, std.level),
-    );
+    // options() replaces all options, so it must come before withTags()
+    let axe = new AxeBuilder({ page });
     if (std.level === "AAA") axe = axe.options({ rules: aaaRules() }); // switch on AAA rules
+    axe = axe.withTags(tagsFor(std.version, std.level));
     if (scope) axe = axe.include(scope);
 
     const r = await axe.analyze();
@@ -280,7 +324,7 @@ git merge main
     "routes": ["/app/#/"],
     "waitFor": "main"
   },
-  "auth": { "profile": "uiuc-dev" },
+  "auth": { "profile": "uiuc-dev", "loginUrl": "/login" },
   "adapters": ["ainspector"],
   "ignore": [
     { "rule": "region", "reason": "Known third-party widget, ticket filed" }
