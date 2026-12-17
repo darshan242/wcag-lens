@@ -54,4 +54,11 @@ describe("JSX/TSX scan", () => {
       message: expect.stringMatching(/^1:\d+ Parsing error/),
     });
   });
+
+  it("does not crash on comments, including eslint-disable for other plugins' rules", async () => {
+    const file = "components/WithDisable.tsx";
+    const { results, errors } = await scanJsxFiles(root, [file], { version: "2.2", level: "AA" });
+    expect(results[0].violations.map((v) => v.id)).toEqual(["jsx-a11y/alt-text"]);
+    expect(errors).toEqual([expect.objectContaining({ file, message: expect.stringMatching(/react-hooks\/exhaustive-deps/) })]);
+  });
 });

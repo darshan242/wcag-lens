@@ -13,10 +13,14 @@ export async function scanSourceFiles(
   standard: Standard,
 ) {
   const results: FileResult[] = [];
+  const errors: { file: string; message: string }[] = [];
   for (const file of files.filter((f) => HTML.test(f))) {
     const page = await getPage();
     try {
       results.push(await scanHtmlFile(page, root, file, standard));
+    } catch (e) {
+      // One file that cannot load (e.g. a script host that never answers) must not lose the others.
+      errors.push({ file, message: (e as Error).message.split("\n")[0] });
     } finally {
       await page.close();
     }
@@ -27,5 +31,5 @@ export async function scanSourceFiles(
     standard,
   );
   results.push(...jsx.results);
-  return { results, errors: jsx.errors };
+  return { results, errors: [...errors, ...jsx.errors] };
 }

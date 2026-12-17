@@ -66,11 +66,12 @@ async function serveRoot(page: Page, root: string, file: string) {
     } catch {
       return route.fulfill({ status: 403 });
     }
-    if (path === file)
-      return route.fulfill({
-        contentType: "text/html",
-        body: markSource(await readFile(abs, "utf8")),
-      });
+    if (path === file) {
+      // A throw here would be unhandled inside Playwright and crash the server: answer 404 instead.
+      const body = await readFile(abs, "utf8").catch(() => null);
+      if (body === null) return route.fulfill({ status: 404 });
+      return route.fulfill({ contentType: "text/html", body: markSource(body) });
+    }
     return route
       .fulfill({ path: abs })
       .catch(() => route.fulfill({ status: 404 }));
@@ -85,7 +86,11 @@ export async function scanHtmlFile(
   standard: Standard,
 ): Promise<FileResult> {
   await serveRoot(page, root, file);
-  await page.goto(`${ORIGIN}/${encodeURI(file)}`, { waitUntil: "load" });
+  const res = await page.goto(`${ORIGIN}/${encodeURI(file)}`, {
+    waitUntil: "load",
+  });
+  // Never scan an error page: it would look like a clean file.
+  if (!res?.ok()) throw new Error(`Could not load ${file} (HTTP ${res?.status()})`);
   const r = await scanRendered(page, standard);
 
   const withLoc = async (f: Finding): Promise<FileFinding> => ({

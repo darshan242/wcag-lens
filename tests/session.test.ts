@@ -48,4 +48,15 @@ describe("sign-in sessions", () => {
       (await later.context().cookies("http://localhost/")).map((c) => c.name),
     ).toContain("sid");
   }, 30_000);
+
+  it("closes each page's context and shares one browser between parallel calls", async () => {
+    await closeAll();
+    const [a, b] = await Promise.all([getPage(), getPage()]);
+    const browser = a.context().browser()!;
+    expect(b.context().browser()).toBe(browser);
+    await a.close();
+    await b.close();
+    await new Promise((r) => setTimeout(r, 100)); // context.close() runs after the page's close event
+    expect(browser.contexts()).toHaveLength(0);
+  }, 30_000);
 });

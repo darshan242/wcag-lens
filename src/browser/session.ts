@@ -11,33 +11,50 @@ import { join } from "node:path";
 const profileDir = (profile: string) =>
   join(homedir(), ".a11y-mcp", "profiles", profile);
 
-let browser: Browser | undefined;
-const contexts = new Map<string, { ctx: BrowserContext; headed: boolean }>();
+// Promises, not results: two tool calls at once must share one launch, not start two browsers.
+let browser: Promise<Browser> | undefined;
+const contexts = new Map<string, Promise<BrowserContext>>();
 
-async function launchProfile(profile: string, headed: boolean) {
+async function launchProfile(
+  profile: string,
+  headed: boolean,
+): Promise<BrowserContext> {
   if (!/^[\w-]+$/.test(profile))
     throw new Error(`Invalid profile name "${profile}"`);
-  // One browser per profile folder: Chromium locks it, so close a running one first.
-  await contexts.get(profile)?.ctx.close();
-  const ctx = await chromium.launchPersistentContext(profileDir(profile), {
-    headless: !headed,
-  });
-  ctx.on(
-    "close",
-    () => contexts.get(profile)?.ctx === ctx && contexts.delete(profile),
+  const previous = contexts.get(profile);
+  const launching = (async () => {
+    // One browser per profile folder: Chromium locks it, so close a running one first.
+    await (await previous?.catch(() => undefined))?.close();
+    const ctx = await chromium.launchPersistentContext(profileDir(profile), {
+      headless: !headed,
+    });
+    ctx.on(
+      "close",
+      () => contexts.get(profile) === launching && contexts.delete(profile),
+    );
+    return ctx;
+  })();
+  contexts.set(profile, launching);
+  launching.catch(
+    () => contexts.get(profile) === launching && contexts.delete(profile),
   );
-  contexts.set(profile, { ctx, headed });
-  return ctx;
+  return launching;
 }
 
 /** A fresh page; with a profile, it reuses that profile's saved sign-in (and an open session's window). */
 export async function getPage(profile?: string): Promise<Page> {
   if (!profile) {
-    browser ??= await chromium.launch();
-    return (await browser.newContext()).newPage();
+    browser ??= chromium.launch().catch((e) => {
+      browser = undefined; // let the next call retry
+      throw e;
+    });
+    const ctx = await (await browser).newContext();
+    const page = await ctx.newPage();
+    // Closing a page does not close its context; without this, every scan leaks one.
+    page.once("close", () => ctx.close().catch(() => undefined)); // may already be closed by closeAll()
+    return page;
   }
-  const ctx =
-    contexts.get(profile)?.ctx ?? (await launchProfile(profile, false));
+  const ctx = await (contexts.get(profile) ?? launchProfile(profile, false));
   return ctx.newPage();
 }
 
@@ -62,8 +79,12 @@ export async function openSession(
 }
 
 export async function closeAll() {
-  await Promise.all([...contexts.values()].map((c) => c.ctx.close()));
+  const open = [...contexts.values()];
   contexts.clear();
-  await browser?.close();
+  await Promise.all(
+    open.map((c) => c.then((ctx) => ctx.close()).catch(() => undefined)),
+  );
+  const b = browser;
   browser = undefined;
+  await (await b?.catch(() => undefined))?.close();
 }

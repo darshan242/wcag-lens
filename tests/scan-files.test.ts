@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { getPage, closeAll } from "../src/browser/session.js";
 import { markSource, scanHtmlFile } from "../src/analyzers/static/html.js";
 import { resolveFiles, insideRoot } from "../src/config/scope.js";
+import { scanSourceFiles } from "../src/analyzers/static/index.js";
 
 const root = join(import.meta.dirname, "..", "fixtures", "site");
 afterAll(closeAll);
@@ -80,5 +81,11 @@ describe("HTML file scan", () => {
     const label = r.violations.find((v) => v.id === "label")!;
     expect(label.nodes[0]).toMatchObject(locate("pages/form.html", "<input"));
     expect(JSON.stringify(r)).not.toMatch(/person@example|data-a11y-loc/);
+  }, 30_000);
+
+  it("reports a file that cannot load and still scans the others", async () => {
+    const { results, errors } = await scanSourceFiles(root, ["missing.html", "index.html"], { version: "2.2", level: "AA" });
+    expect(errors).toEqual([{ file: "missing.html", message: "Could not load missing.html (HTTP 404)" }]);
+    expect(results.map((r) => r.file)).toEqual(["index.html"]);
   }, 30_000);
 });

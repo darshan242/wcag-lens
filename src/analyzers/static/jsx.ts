@@ -52,6 +52,7 @@ const babelParser: Linter.Parser = {
         sourceType: "module",
         plugins: ["jsx", "typescript", "estree"],
         ranges: true,
+        tokens: true,
       });
     } catch (e) {
       // ESLint reads the position from lineNumber/column; Babel puts it in loc.
@@ -61,11 +62,22 @@ const babelParser: Linter.Parser = {
         column: (loc?.column ?? 0) + 1,
       });
     }
-    // shortcut: no tokens, fine for jsx-a11y rules; switch to @typescript-eslint/parser if a token-based rule is added
-    return Object.assign(file.program, {
-      tokens: [],
-      comments: file.comments ?? [],
-    }) as never;
+    // ESLint indexes comments against tokens, so it needs both, in its own shape:
+    // Babel lists comments among the tokens, uses objects as token types, and has no range.
+    type Raw = { type: string | { label: string }; value?: string; start: number; end: number; loc: unknown };
+    const span = (t: Raw) => ({ range: [t.start, t.end], loc: t.loc });
+    const isComment = (t: Raw) => t.type === "CommentLine" || t.type === "CommentBlock";
+    const raw = (file.tokens ?? []) as Raw[];
+    const tokens = raw.filter((t) => !isComment(t)).map((t) => {
+      const type = typeof t.type === "string" ? t.type : t.type.label;
+      return { type, value: t.value ?? type, ...span(t) };
+    });
+    const comments = raw.filter(isComment).map((t) => ({
+      type: t.type === "CommentLine" ? "Line" : "Block",
+      value: t.value ?? "",
+      ...span(t),
+    }));
+    return Object.assign(file.program, { tokens, comments }) as never;
   },
 };
 
@@ -109,7 +121,9 @@ export async function scanJsxFiles(
     const lines = (await readFile(r.filePath, "utf8")).split("\n");
     const byRule = new Map<string, FileFinding>();
     for (const m of r.messages) {
-      if (m.fatal || !m.ruleId) {
+      // Parse errors, and messages about rules we don't map, such as "rule not found" for an
+      // eslint-disable comment naming another plugin's rule (react-hooks/...).
+      if (m.fatal || !m.ruleId || !RULES[m.ruleId.replace("jsx-a11y/", "")]) {
         errors.push({ file, message: `${m.line}:${m.column} ${m.message}` });
         continue;
       }
