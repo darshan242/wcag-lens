@@ -8,6 +8,8 @@ import { registerCheckContrast } from "./tools/check-contrast.js";
 import { registerExplainRule } from "./tools/explain-rule.js";
 import { registerOpenSession } from "./tools/open-session.js";
 import { registerSuggestFix } from "./tools/suggest-fix.js";
+import { registerReviewFixes } from "./tools/review-fixes.js";
+import { registerApplyFixes } from "./tools/apply-fixes.js";
 
 const server = new McpServer({ name: "a11y-mcp", version: "0.1.0" });
 
@@ -19,5 +21,7 @@ registerCheckContrast(server);
 registerExplainRule(server);
 registerOpenSession(server);
 registerSuggestFix(server);
+registerReviewFixes(server);
+registerApplyFixes(server);
 
 await server.connect(new StdioServerTransport());

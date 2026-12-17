@@ -4,11 +4,15 @@ import { join } from "node:path";
 
 const ID = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
 
-const scansDir = (root: string) => join(root, ".a11y-mcp", "scans");
+const dirOf = (root: string, folder: string) => join(root, ".a11y-mcp", folder);
 
-/** Saves a scan result under <root>/.a11y-mcp/scans/ and returns its id, e.g. 20261217-094512-a1b2c3. */
-export async function saveScan(root: string, result: object): Promise<string> {
-  const dir = scansDir(root);
+async function save(
+  root: string,
+  folder: string,
+  idKey: string,
+  data: object,
+): Promise<string> {
+  const dir = dirOf(root, folder);
   await mkdir(dir, { recursive: true });
   // Scans hold page HTML; keep them out of the scanned project's git even if its .gitignore misses them.
   await writeFile(join(root, ".a11y-mcp", ".gitignore"), "*\n");
@@ -17,7 +21,7 @@ export async function saveScan(root: string, result: object): Promise<string> {
   await writeFile(
     join(dir, `${id}.json`),
     JSON.stringify(
-      { scanId: id, savedAt: new Date().toISOString(), ...result },
+      { ...data, [idKey]: id, savedAt: new Date().toISOString() },
       null,
       2,
     ),
@@ -25,17 +29,37 @@ export async function saveScan(root: string, result: object): Promise<string> {
   return id;
 }
 
-/** Reads a saved scan; the id format check stops paths like ../../x being read. */
-export async function loadScan<T = Record<string, unknown>>(
+/** The id format check stops paths like ../../x being read. */
+async function load<T>(
   root: string,
+  folder: string,
+  label: string,
   id: string,
 ): Promise<T> {
-  if (!ID.test(id)) throw new Error(`Invalid scanId "${id}"`);
+  if (!ID.test(id)) throw new Error(`Invalid ${label} "${id}"`);
   try {
     return JSON.parse(
-      await readFile(join(scansDir(root), `${id}.json`), "utf8"),
+      await readFile(join(dirOf(root, folder), `${id}.json`), "utf8"),
     );
   } catch {
-    throw new Error(`No saved scan "${id}" in ${scansDir(root)}`);
+    throw new Error(
+      `No saved ${folder.slice(0, -1)} "${id}" in ${dirOf(root, folder)}`,
+    );
   }
 }
+
+/** Saves a scan result under <root>/.a11y-mcp/scans/ and returns its id, e.g. 20261217-094512-a1b2c3. */
+export const saveScan = (root: string, result: object) =>
+  save(root, "scans", "scanId", result);
+export const loadScan = <T = Record<string, unknown>>(
+  root: string,
+  id: string,
+) => load<T>(root, "scans", "scanId", id);
+
+/** Fix plans from review_fixes, under <root>/.a11y-mcp/plans/. */
+export const savePlan = (root: string, plan: object) =>
+  save(root, "plans", "planId", plan);
+export const loadPlan = <T = Record<string, unknown>>(
+  root: string,
+  id: string,
+) => load<T>(root, "plans", "planId", id);

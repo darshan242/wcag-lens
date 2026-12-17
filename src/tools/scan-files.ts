@@ -2,20 +2,15 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { loadConfig, StandardSchema } from "../config/index.js";
 import { resolveFiles } from "../config/scope.js";
-import { getPage } from "../browser/session.js";
-import { scanHtmlFile, type FileResult } from "../analyzers/static/html.js";
-import { scanJsxFiles } from "../analyzers/static/jsx.js";
+import { scanSourceFiles, HTML, JSX } from "../analyzers/static/index.js";
 import { saveScan } from "../scans/store.js";
-
-const HTML = /\.html?$/i;
-const JSX = /\.[jt]sx$/i;
 
 export function registerScanFiles(server: McpServer) {
   server.registerTool(
     "scan_files",
     {
       description:
-        "Static scan of source files: one file, a folder, globs or (no paths) the whole codebase, against the chosen WCAG version and level.Supports HTML, JSX and TSX.",
+        "Static scan of source files: one file, a folder, globs or (no paths) the whole codebase, against the chosen WCAG version and level. Supports HTML, JSX and TSX.",
       inputSchema: {
         paths: z
           .array(z.string())
@@ -39,22 +34,11 @@ export function registerScanFiles(server: McpServer) {
         config.scope.include,
         [...config.scope.exclude, ...exclude],
       );
-
-      const results: FileResult[] = [];
-      for (const file of files.filter((f) => HTML.test(f))) {
-        const page = await getPage();
-        try {
-          results.push(await scanHtmlFile(page, config.root, file, std));
-        } finally {
-          await page.close();
-        }
-      }
-      const jsx = await scanJsxFiles(
+      const { results, errors } = await scanSourceFiles(
         config.root,
-        files.filter((f) => JSX.test(f)),
+        files,
         std,
       );
-      results.push(...jsx.results);
 
       const result = {
         kind: "static",
@@ -66,7 +50,7 @@ export function registerScanFiles(server: McpServer) {
           0,
         ),
         files: results.filter((f) => f.violations.length),
-        errors: jsx.errors,
+        errors,
         skipped: files.filter((f) => !HTML.test(f) && !JSX.test(f)),
       };
       return {

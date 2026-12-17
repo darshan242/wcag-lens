@@ -9,6 +9,7 @@ type Rule = {
   value?: string;
 };
 const RULES = rules as unknown as Record<string, Rule>;
+export const ruleFor = (ruleId: string): Rule | undefined => RULES[ruleId];
 
 type Node = {
   target: string[];
