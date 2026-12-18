@@ -16,7 +16,7 @@
     "test": "vitest run",
     "inspect": "npm run build && npx @modelcontextprotocol/inspector node dist/server.js"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "dependencies": {
     "@axe-core/playwright": "4.13.0",

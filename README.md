@@ -168,3 +168,7 @@ tests/
 - Vue, Angular and Svelte; applying visible CSS fixes; crawling a list of routes
 - Colour suggestions, keyboard walk-through and scan comparison
 - Reports (CSV, JSON, Markdown, SARIF) and a command-line mode for CI
+
+## License
+
+[MIT](LICENSE)
