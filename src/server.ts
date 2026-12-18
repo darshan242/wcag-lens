@@ -13,7 +13,7 @@ import { registerApplyFixes } from "./tools/apply-fixes.js";
 import { registerPrompts } from "./prompts.js";
 import { closeAll } from "./browser/session.js";
 
-const server = new McpServer({ name: "a11y-mcp", version: "0.1.0" });
+const server = new McpServer({ name: "wcag-lens", version: "0.1.0" });
 
 registerListStandards(server);
 registerScanPage(server);

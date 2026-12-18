@@ -7,7 +7,7 @@ import { registerPrompts } from "../src/prompts.js";
 const client = new Client({ name: "test", version: "1" });
 
 beforeAll(async () => {
-  const server = new McpServer({ name: "a11y-mcp", version: "test" });
+  const server = new McpServer({ name: "wcag-lens", version: "test" });
   registerPrompts(server);
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);

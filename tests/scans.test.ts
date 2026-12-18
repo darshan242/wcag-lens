@@ -19,7 +19,7 @@ describe("scan store", () => {
 
   it("keeps saved scans out of git", async () => {
     await saveScan(root, {});
-    expect(readFileSync(join(root, ".a11y-mcp", ".gitignore"), "utf8")).toBe(
+    expect(readFileSync(join(root, ".wcag-lens", ".gitignore"), "utf8")).toBe(
       "*\n",
     );
   });

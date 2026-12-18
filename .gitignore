@@ -1,7 +1,7 @@
 node_modules/
 dist/
 # scan results, fix plans (local only, may hold page HTML)
-.a11y-mcp/
+.wcag-lens/
 # browser sign-in profiles must never be committed
 profiles/
 *.log

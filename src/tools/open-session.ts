@@ -35,7 +35,7 @@ export function registerOpenSession(server: McpServer) {
       const name = profile ?? config.auth?.profile;
       if (!name)
         throw new Error(
-          "Give a profile name, or set auth.profile in a11y.config.json",
+          "Give a profile name, or set auth.profile in wcag-lens.config.json",
         );
       if (url) config.assertAllowedHost(url);
       const session = await openSession(name, url, headed ?? true);

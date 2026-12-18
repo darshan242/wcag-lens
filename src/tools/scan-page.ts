@@ -10,7 +10,7 @@ export function registerScanPage(server: McpServer) {
     "scan_page",
     {
       description:
-        "Rendered scan of one URL or app route against the chosen WCAG version and level (default from a11y.config.json, else 2.2 AA)",
+        "Rendered scan of one URL or app route against the chosen WCAG version and level (default from wcag-lens.config.json, else 2.2 AA)",
       inputSchema: {
         url: z
           .url()

@@ -1,10 +1,10 @@
 {
-  "name": "a11y-mcp",
+  "name": "wcag-lens",
   "version": "0.1.0",
   "description": "MCP server that checks web projects against a chosen WCAG version and level, and applies user-approved fixes",
   "type": "module",
   "bin": {
-    "a11y-mcp": "dist/server.js"
+    "wcag-lens": "dist/server.js"
   },
   "engines": {
     "node": ">=20"

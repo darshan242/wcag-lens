@@ -13,7 +13,7 @@ import { closeAll } from "../src/browser/session.js";
 
 // Tests the tool code itself, through a real MCP client: the layer where the signed-out check lives.
 const client = new Client({ name: "test", version: "1" });
-const env = { HOME: process.env.HOME, A11Y_MCP_CONFIG: process.env.A11Y_MCP_CONFIG };
+const env = { HOME: process.env.HOME, WCAG_LENS_CONFIG: process.env.WCAG_LENS_CONFIG };
 let site: Server;
 let base: string;
 let port: number;
@@ -27,14 +27,14 @@ beforeAll(async () => {
     '<!doctype html><html lang="en"><head><title>App</title></head><body><main><h1>App</h1><img src="a.png"><p style="color:#999">Grey</p></main></body></html>',
   );
   writeFileSync(
-    join(dir, "a11y.config.json"),
+    join(dir, "wcag-lens.config.json"),
     JSON.stringify({
       root: "app",
       auth: { profile: "tools-test", loginUrl: "/login" },
       ignore: [{ rule: "color-contrast", reason: "design review pending" }],
     }),
   );
-  process.env.A11Y_MCP_CONFIG = join(dir, "a11y.config.json");
+  process.env.WCAG_LENS_CONFIG = join(dir, "wcag-lens.config.json");
   process.env.HOME = dir; // keep the test profile out of the real home folder
 
   site = createServer((req, res) => {
@@ -52,7 +52,7 @@ beforeAll(async () => {
   port = (site.address() as { port: number }).port;
   base = `http://localhost:${port}`;
 
-  const server = new McpServer({ name: "a11y-mcp", version: "test" });
+  const server = new McpServer({ name: "wcag-lens", version: "test" });
   registerScanPage(server);
   registerScanFiles(server);
   registerCheckContrast(server);
@@ -65,8 +65,8 @@ afterAll(async () => {
   await closeAll();
   site.close();
   process.env.HOME = env.HOME;
-  if (env.A11Y_MCP_CONFIG === undefined) delete process.env.A11Y_MCP_CONFIG;
-  else process.env.A11Y_MCP_CONFIG = env.A11Y_MCP_CONFIG;
+  if (env.WCAG_LENS_CONFIG === undefined) delete process.env.WCAG_LENS_CONFIG;
+  else process.env.WCAG_LENS_CONFIG = env.WCAG_LENS_CONFIG;
 });
 
 describe("scan_page tool", () => {

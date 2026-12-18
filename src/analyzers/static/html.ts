@@ -8,9 +8,9 @@ import { insideRoot } from "../../config/scope.js";
 import { scanRendered, type Finding } from "../rendered.js";
 import type { Standard } from "../../standards/index.js";
 
-const LOC_ATTR = "data-a11y-loc";
+const LOC_ATTR = "data-wcag-lens-loc";
 // Fake origin so relative CSS, scripts and images load from disk.
-const ORIGIN = "http://a11y-files.local";
+const ORIGIN = "http://wcag-lens-files.local";
 
 export type FileFinding = Omit<Finding, "nodes"> & {
   nodes: {
@@ -35,7 +35,7 @@ type Node = {
   };
 };
 
-/** Adds data-a11y-loc="line:col" to every start tag written in the source. */
+/** Adds data-wcag-lens-loc="line:col" to every start tag written in the source. */
 export function markSource(html: string): string {
   const out = new MagicString(html);
   const walk = (n: Node) => {

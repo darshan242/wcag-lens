@@ -9,7 +9,7 @@ export const StandardSchema = z.object({
 });
 
 const ConfigSchema = z.object({
-  // Project folder, relative to this config file; lets projects/<name>/a11y.config.json point at the app.
+  // Project folder, relative to this config file; lets projects/<name>/wcag-lens.config.json point at the app.
   root: z.string().optional(),
   standard: StandardSchema.default(DEFAULT_STANDARD),
   scope: z
@@ -46,14 +46,14 @@ export type Config = z.infer<typeof ConfigSchema> & {
   assertAllowedHost(url: string): void;
 };
 
-const explorer = cosmiconfig("a11y", { searchPlaces: ["a11y.config.json"] });
+const explorer = cosmiconfig("wcag-lens", { searchPlaces: ["wcag-lens.config.json"] });
 
 /**
- * Loads a11y.config.json from $A11Y_MCP_CONFIG, else the nearest one above `from`.
+ * Loads wcag-lens.config.json from $WCAG_LENS_CONFIG, else the nearest one above `from`.
  * No file found means server defaults: WCAG 2.2 AA, localhost only.
  */
 export async function loadConfig(from = process.cwd()): Promise<Config> {
-  const envPath = process.env.A11Y_MCP_CONFIG;
+  const envPath = process.env.WCAG_LENS_CONFIG;
   const found = envPath
     ? await explorer.load(envPath)
     : await explorer.search(from);

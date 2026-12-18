@@ -7,7 +7,7 @@ import { loadConfig } from "../src/config/index.js";
 const fixtures = join(import.meta.dirname, "fixtures");
 
 describe("loadConfig", () => {
-  afterEach(() => delete process.env.A11Y_MCP_CONFIG);
+  afterEach(() => delete process.env.WCAG_LENS_CONFIG);
 
   it("falls back to server defaults when no config exists", async () => {
     const cfg = await loadConfig(mkdtempSync(join(tmpdir(), "a11y-")));
@@ -30,15 +30,15 @@ describe("loadConfig", () => {
     expect(() => cfg.assertAllowedHost("http://localhost/")).toThrow();
   });
 
-  it("uses A11Y_MCP_CONFIG when set", async () => {
-    process.env.A11Y_MCP_CONFIG = join(fixtures, "config", "a11y.config.json");
+  it("uses WCAG_LENS_CONFIG when set", async () => {
+    process.env.WCAG_LENS_CONFIG = join(fixtures, "config", "wcag-lens.config.json");
     const cfg = await loadConfig(tmpdir());
     expect(cfg.standard.level).toBe("AAA");
   });
 
   it("rejects an invalid config with a readable error", async () => {
     await expect(loadConfig(join(fixtures, "config-bad"))).rejects.toThrow(
-      /Invalid .*a11y.config.json/,
+      /Invalid .*wcag-lens.config.json/,
     );
   });
 
@@ -47,10 +47,10 @@ describe("loadConfig", () => {
     const projectDir = join(repo, "projects", "demo");
     mkdirSync(projectDir, { recursive: true });
     writeFileSync(
-      join(projectDir, "a11y.config.json"),
+      join(projectDir, "wcag-lens.config.json"),
       JSON.stringify({ root: "../..", ignore: [{ rule: "region", reason: "third-party widget" }] }),
     );
-    process.env.A11Y_MCP_CONFIG = join(projectDir, "a11y.config.json");
+    process.env.WCAG_LENS_CONFIG = join(projectDir, "wcag-lens.config.json");
     const cfg = await loadConfig(tmpdir());
     expect(cfg.root).toBe(repo);
     expect(cfg.ignored.has("region")).toBe(true);

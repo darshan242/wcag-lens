@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 // Sign-in profiles live in the user's home folder, never in the repo.
 const profileDir = (profile: string) =>
-  join(homedir(), ".a11y-mcp", "profiles", profile);
+  join(homedir(), ".wcag-lens", "profiles", profile);
 
 // Promises, not results: two tool calls at once must share one launch, not start two browsers.
 let browser: Promise<Browser> | undefined;

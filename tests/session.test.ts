@@ -7,7 +7,7 @@ import { openSession, getPage, closeAll } from "../src/browser/session.js";
 const realHome = process.env.HOME;
 let home: string;
 
-// Profiles go to $HOME/.a11y-mcp/profiles; point HOME at a temp folder so tests never touch the real one.
+// Profiles go to $HOME/.wcag-lens/profiles; point HOME at a temp folder so tests never touch the real one.
 beforeAll(() => {
   home = mkdtempSync(join(tmpdir(), "a11y-home-"));
   process.env.HOME = home;
@@ -27,7 +27,7 @@ describe("sign-in sessions", () => {
   it("stores the profile in the home folder and shares its cookies with scans", async () => {
     const s = await openSession("test-profile", undefined, false);
     expect(s.profileDir).toBe(
-      join(home, ".a11y-mcp", "profiles", "test-profile"),
+      join(home, ".wcag-lens", "profiles", "test-profile"),
     );
     expect(existsSync(s.profileDir)).toBe(true);
 

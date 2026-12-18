@@ -72,7 +72,7 @@ describe("scope", () => {
 describe("HTML file scan", () => {
   it("marks start tags with their source line and column", () => {
     expect(markSource("<p>\n  <img src=x>\n</p>")).toContain(
-      '<img data-a11y-loc="2:3" src=x>',
+      '<img data-wcag-lens-loc="2:3" src=x>',
     );
   });
 
@@ -94,7 +94,7 @@ describe("HTML file scan", () => {
     const r = await scan("pages/form.html");
     const label = r.violations.find((v) => v.id === "label")!;
     expect(label.nodes[0]).toMatchObject(locate("pages/form.html", "<input"));
-    expect(JSON.stringify(r)).not.toMatch(/person@example|data-a11y-loc/);
+    expect(JSON.stringify(r)).not.toMatch(/person@example|data-wcag-lens-loc/);
   }, 30_000);
 
   it("reports a file that cannot load and still scans the others", async () => {
