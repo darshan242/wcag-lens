@@ -112,7 +112,7 @@ export async function scanHtmlFile(
   standard: Standard,
 ): Promise<FileResult> {
   await serveRoot(page, root, file);
-  const res = await page.goto(`${ORIGIN}/${encodeURI(file)}`, {
+  const res = await page.goto(`${ORIGIN}/${file.split("/").map(encodeURIComponent).join("/")}`, {
     waitUntil: "load",
   });
   // Never scan an error page: it would look like a clean file.

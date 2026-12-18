@@ -5,9 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { insideRoot } from "../config/scope.js";
 import type { Standard } from "../standards/index.js";
-import { flatten, ruleFor, suggest } from "./suggest.js";
-
-const PLACEHOLDER = "TODO: describe";
+import { PLACEHOLDER, flatten, ruleFor, suggest } from "./suggest.js";
 
 export type PlanItem = {
   number: number;
@@ -134,7 +132,7 @@ export async function buildPlan(
   return plan;
 }
 
-/** Files that git shows as changed or untracked; throws if root is not inside a git repository. */
+/** Files that git shows as changed or untracked; throws if git cannot tell (e.g. not a git repository). */
 async function dirtyFiles(root: string, files: string[]): Promise<string[]> {
   try {
     const { stdout } = await promisify(execFile)(
@@ -146,9 +144,11 @@ async function dirtyFiles(root: string, files: string[]): Promise<string[]> {
       .split("\n")
       .filter(Boolean)
       .map((l) => l.slice(3));
-  } catch {
+  } catch (e) {
+    // Keep git's reason: "not a git repository", git not installed, "dubious ownership", ...
+    const reason = ((e as { stderr?: string }).stderr || (e as Error).message).trim();
     throw new Error(
-      `${root} is not in a git repository: fixes are only applied where git can undo them`,
+      `git status failed in ${root}: ${reason}. Fixes are only applied where git can undo them`,
     );
   }
 }

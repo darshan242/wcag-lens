@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { loadConfig, StandardSchema } from "../config/index.js";
 import { saveScan } from "../scans/store.js";
-import { getPage } from "../browser/session.js";
+import { visit } from "../browser/visit.js";
 import { scanRendered } from "../analyzers/rendered.js";
 
 export function registerScanPage(server: McpServer) {
@@ -28,31 +28,15 @@ export function registerScanPage(server: McpServer) {
     },
     async ({ url, waitFor, scope, standard }) => {
       const config = await loadConfig();
-      config.assertAllowedHost(url);
       const std = standard ?? config.standard;
 
-      const page = await getPage(config.auth?.profile);
+      const { page, signedOut } = await visit(config, url, waitFor);
       try {
-        // "load", not "networkidle": pages that poll or send analytics never go quiet. waitFor covers late content.
-        await page.goto(url, { waitUntil: "load" });
-        // Checked after goto: only then does page.url() show where a redirect landed.
-        const loginUrl = config.auth?.loginUrl;
-        if (loginUrl && page.url().includes(loginUrl)) {
-          const signedOut = {
-            signedOut: true,
-            url,
-            landedOn: page.url(),
-            next: "Call open_session and ask the user to sign in, then scan again.",
-          };
+        if (signedOut)
           return {
             content: [{ type: "text", text: JSON.stringify(signedOut, null, 2) }],
             isError: true,
           };
-        }
-        // A redirect can leave the allowed hosts (e.g. to a single-sign-on provider): never scan that page.
-        config.assertAllowedHost(page.url());
-        const wait = waitFor ?? config.site.waitFor;
-        if (wait) await page.waitForSelector(wait);
         const scan = await scanRendered(page, std, scope);
         const result = { ...scan, violations: scan.violations.filter((v) => !config.ignored.has(v.id)) };
         return {

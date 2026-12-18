@@ -153,7 +153,7 @@ describe("refusals write nothing", () => {
     const p2 = await buildPlan(bare.root, bare.scan);
     const m = numberOf(p2, "image-alt");
     await expect(applyPlan(p2, [m], { [m]: "Logo" })).rejects.toThrow(
-      /not in a git repository/,
+      /git status failed in .*not a git repository/,
     );
   }, 30_000);
 });

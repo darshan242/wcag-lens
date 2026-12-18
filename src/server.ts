@@ -11,6 +11,7 @@ import { registerSuggestFix } from "./tools/suggest-fix.js";
 import { registerReviewFixes } from "./tools/review-fixes.js";
 import { registerApplyFixes } from "./tools/apply-fixes.js";
 import { registerPrompts } from "./prompts.js";
+import { closeAll } from "./browser/session.js";
 
 const server = new McpServer({ name: "a11y-mcp", version: "0.1.0" });
 
@@ -26,3 +27,9 @@ registerApplyFixes(server);
 registerPrompts(server);
 
 await server.connect(new StdioServerTransport());
+
+// An open browser keeps Node alive: without this, every client restart leaves a server and Chromium behind.
+const shutdown = () => void closeAll().finally(() => process.exit(0));
+process.stdin.on("close", shutdown);
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

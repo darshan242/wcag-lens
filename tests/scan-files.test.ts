@@ -114,4 +114,12 @@ describe("HTML file scan", () => {
     const { results } = await scanSourceFiles(proj, ["public/blog/post.html"], { version: "2.2", level: "AA" });
     expect(results[0].violations.map((v) => v.id)).toContain("color-contrast");
   }, 30_000);
+
+  it("scans files whose names contain # or ?", async () => {
+    const proj = mkdtempSync(join(tmpdir(), "a11y-names-"));
+    writeFileSync(join(proj, "a#b?.html"), '<!doctype html><html lang="en"><title>x</title><main><img src="x.png"></main></html>');
+    const { results, errors } = await scanSourceFiles(proj, ["a#b?.html"], { version: "2.2", level: "AA" });
+    expect(errors).toEqual([]);
+    expect(results[0].violations.map((v) => v.id)).toContain("image-alt");
+  }, 30_000);
 });

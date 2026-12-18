@@ -1,5 +1,8 @@
 import rules from "./rules.json" with { type: "json" };
 
+/** Stands in for wording the user must give; apply_fixes never writes it. */
+export const PLACEHOLDER = "TODO: describe";
+
 type Rule = {
   type?: "code-only" | "visible-css";
   category?: string;
@@ -78,7 +81,7 @@ export function suggest(item: Item, text?: string) {
   const rule = RULES[item.ruleId];
   const type = rule?.type ?? "code-only";
   const needsText = rule?.value === "TEXT";
-  const value = needsText ? (text ?? "TODO: describe") : rule?.value;
+  const value = needsText ? (text ?? PLACEHOLDER) : rule?.value;
   const after =
     rule?.attr && value !== undefined
       ? addAttribute(item.html, rule.attr, value)

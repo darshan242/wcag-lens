@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { registerScanPage } from "../src/tools/scan-page.js";
 import { registerScanFiles } from "../src/tools/scan-files.js";
+import { registerCheckContrast } from "../src/tools/check-contrast.js";
 import { closeAll } from "../src/browser/session.js";
 
 // Tests the tool code itself, through a real MCP client: the layer where the signed-out check lives.
@@ -54,6 +55,7 @@ beforeAll(async () => {
   const server = new McpServer({ name: "a11y-mcp", version: "test" });
   registerScanPage(server);
   registerScanFiles(server);
+  registerCheckContrast(server);
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
 });
@@ -97,5 +99,13 @@ describe("scan_files tool", () => {
     const ids = body.files.flatMap((f: { violations: { id: string }[] }) => f.violations.map((v) => v.id));
     expect(ids).toContain("image-alt");
     expect(ids).not.toContain("color-contrast");
+  }, 30_000);
+});
+
+describe("check_contrast tool", () => {
+  it("reports signedOut instead of measuring the login page", async () => {
+    const r = await client.callTool({ name: "check_contrast", arguments: { url: `${base}/app`, selector: "h1" } });
+    expect(r.isError).toBe(true);
+    expect(JSON.parse((r.content as { text: string }[])[0].text)).toMatchObject({ signedOut: true });
   }, 30_000);
 });

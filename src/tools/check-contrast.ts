@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { loadConfig } from "../config/index.js";
-import { getPage } from "../browser/session.js";
+import { visit } from "../browser/visit.js";
 import { contrastOfColors, contrastOnPage } from "../analyzers/contrast.js";
 
 export function registerCheckContrast(server: McpServer) {
@@ -41,11 +41,13 @@ export function registerCheckContrast(server: McpServer) {
       if (fg && bg) {
         result = contrastOfColors(fg, bg, lvl, large);
       } else if (url && selector) {
-        config.assertAllowedHost(url);
-        const page = await getPage(config.auth?.profile);
+        const { page, signedOut } = await visit(config, url);
         try {
-          await page.goto(url, { waitUntil: "load" });
-          config.assertAllowedHost(page.url()); // a redirect can leave the allowed hosts
+          if (signedOut)
+            return {
+              content: [{ type: "text", text: JSON.stringify(signedOut, null, 2) }],
+              isError: true,
+            };
           result = await contrastOnPage(page, selector, lvl);
         } finally {
           await page.close();
