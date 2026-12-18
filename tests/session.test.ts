@@ -59,4 +59,20 @@ describe("sign-in sessions", () => {
     await new Promise((r) => setTimeout(r, 100)); // context.close() runs after the page's close event
     expect(browser.contexts()).toHaveLength(0);
   }, 30_000);
+
+  it("waits for a running profile scan before reopening the profile's browser", async () => {
+    await closeAll();
+    const scan = await getPage("wait-profile");
+    await scan.setContent("<main><h1>Scanning</h1></main>");
+    let opened = false;
+    const open = openSession("wait-profile", undefined, false).then((s) => ((opened = true), s));
+
+    await new Promise((r) => setTimeout(r, 500));
+    expect(opened).toBe(false); // still waiting for the scan
+    expect(await scan.textContent("h1")).toBe("Scanning"); // and the scan's page still works
+
+    await scan.close(); // the scan finishes
+    await open;
+    expect(opened).toBe(true);
+  }, 30_000);
 });

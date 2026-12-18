@@ -14,6 +14,30 @@ const profileDir = (profile: string) =>
 // Promises, not results: two tool calls at once must share one launch, not start two browsers.
 let browser: Promise<Browser> | undefined;
 const contexts = new Map<string, Promise<BrowserContext>>();
+// Pages that scans opened in each profile's browser; reopening it must not kill them.
+const scanPages = new Map<string, Set<Page>>();
+const SCAN_WAIT_MS = 60_000;
+
+/** Resolves once the profile's running scans have closed their pages; throws after SCAN_WAIT_MS. */
+async function scansFinished(profile: string) {
+  const pages = [...(scanPages.get(profile) ?? [])];
+  if (!pages.length) return;
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`A scan is still running with profile "${profile}"; try again when it finishes.`)),
+      SCAN_WAIT_MS,
+    );
+  });
+  try {
+    await Promise.race([
+      Promise.all(pages.map((p) => new Promise((r) => p.once("close", r)))),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function launchProfile(
   profile: string,
@@ -22,8 +46,12 @@ async function launchProfile(
   if (!/^[\w-]+$/.test(profile))
     throw new Error(`Invalid profile name "${profile}"`);
   const previous = contexts.get(profile);
+  let closedPrevious = false;
   const launching = (async () => {
+    // New scans wait for `launching`; scans already running get to finish first.
+    await scansFinished(profile);
     // One browser per profile folder: Chromium locks it, so close a running one first.
+    closedPrevious = true;
     await (await previous?.catch(() => undefined))?.close();
     const ctx = await chromium.launchPersistentContext(profileDir(profile), {
       headless: !headed,
@@ -35,9 +63,12 @@ async function launchProfile(
     return ctx;
   })();
   contexts.set(profile, launching);
-  launching.catch(
-    () => contexts.get(profile) === launching && contexts.delete(profile),
-  );
+  launching.catch(() => {
+    if (contexts.get(profile) !== launching) return;
+    // Gave up before closing the old browser: it still works, so keep using it.
+    if (previous && !closedPrevious) contexts.set(profile, previous);
+    else contexts.delete(profile);
+  });
   return launching;
 }
 
@@ -55,7 +86,11 @@ export async function getPage(profile?: string): Promise<Page> {
     return page;
   }
   const ctx = await (contexts.get(profile) ?? launchProfile(profile, false));
-  return ctx.newPage();
+  const page = await ctx.newPage();
+  const pages = scanPages.get(profile) ?? new Set<Page>();
+  scanPages.set(profile, pages.add(page));
+  page.once("close", () => pages.delete(page));
+  return page;
 }
 
 /**
